@@ -1,14 +1,15 @@
-"""Milestone 4: request and response shapes."""
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Weather(BaseModel):
-    # TODO: temperature (C, -20 to 60), rh (%, 0 to 100),
-    #       ws (km/h, 0 to 150), rain (mm, 0 to 500)
-    # Use Field(ge=..., le=...) so bad input gets a 422.
-    pass
+    temperature: float = Field(ge=-20, le=60)
+    rh: float = Field(ge=0, le=100)
+    ws: float = Field(ge=0, le=150)
+    rain: float = Field(ge=0, le=500)
+    
 
 
 class Prediction(BaseModel):
-    # TODO: fire (bool), probability (float), threshold (float)
-    pass
+    fire: bool
+    probability: float = Field(ge=0, le=1)
+    threshold: float = Field(ge=0, le=1)
