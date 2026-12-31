@@ -1,7 +1,18 @@
-# Milestone 5
-# TODO: start from python:3.13-slim
-# TODO: set a WORKDIR
-# TODO: copy requirements.txt and install it BEFORE copying code (layer caching)
-# TODO: copy app/ and models/ (the API does not need src/ or data/)
-# TODO: run as a non-root user
-# TODO: expose 8000 and start uvicorn on host 0.0.0.0
+FROM python:3.13-slim
+
+WORKDIR /srv
+
+# packages first, code second
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# only what the API needs
+COPY app/ app/
+COPY models/ models/
+
+# don't run as root
+RUN useradd appuser
+USER appuser
+
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
