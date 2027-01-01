@@ -4,3 +4,5 @@ pandas==3.0.5
 pydantic==2.13.5
 scikit-learn==1.9.1
 uvicorn==0.55.0
+requests==2.34.2
+streamlit==1.69.0

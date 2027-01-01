@@ -1,39 +1,66 @@
 # Forest Fire Predictor
 
-An API that takes today's weather (temperature, humidity, wind, rain) and predicts whether it is a fire day. It covers the whole path: messy raw CSV, cleaning, model training, a FastAPI service and a Docker image.
+A web app that takes today's weather (temperature, humidity, wind, rain) and predicts whether it is a fire day. It covers the whole path: messy raw CSV, cleaning, model training, a FastAPI service, a Streamlit page, and Docker Compose to run it all.
 
 The biggest surprise was that a one-line rule, "no rain means fire", caught more fires than my model on the test month. [What I learned](#what-i-learned) explains why.
 
 ```
-raw CSV -> src/clean.py -> src/train.py -> models/model.joblib -> app/main.py -> Docker
+Training:  raw CSV -> src/clean.py -> src/train.py -> models/model.joblib
+Serving:   browser -> Streamlit (8501) -> FastAPI (8000) -> model
 ```
 
-**Built with:** Python 3.13, pandas, scikit-learn, FastAPI, Pydantic, Docker, pytest
+**Built with:** Python 3.13, pandas, scikit-learn, FastAPI, Pydantic, Streamlit, Docker Compose, pytest
 
 ## Quick start
 
-Needs Python 3.11 or newer (developed on 3.13). Docker is only needed for the container.
+Needs Docker and Python 3.11 or newer (developed on 3.13).
+
+**1. Train the model.** It is not stored in git, so do this first.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-
-python -m src.train                # trains and saves models/model.joblib
-python -m pytest                   # 15 tests
-uvicorn app.main:app --reload      # http://localhost:8000/docs
+python -m src.train                # creates models/model.joblib
 ```
 
-The trained model is not stored in git, so run `python -m src.train` before the tests, the API or the Docker build.
-
-### Docker
+**2. Start the API and the web page.**
 
 ```bash
-docker build -t fire-api .
-docker run --rm -p 8000:8000 fire-api
+docker compose up --build
 ```
 
-The container runs as a non-root user.
+| Open | What it is |
+|---|---|
+| http://localhost:8501 | Web page |
+| http://localhost:8000/docs | API docs |
+
+Stop it with Ctrl+C, then `docker compose down`.
+
+### Without Docker
+
+```bash
+pip install -r ui/requirements.txt
+uvicorn app.main:app --reload              # terminal 1
+streamlit run ui/streamlit_app.py          # terminal 2
+```
+
+### Tests
+
+```bash
+python -m pytest                   # 15 tests: cleaning, training and the API
+```
+
+## Web page
+
+Set the weather with the sliders and press Predict. The page shows fire or no fire, the probability, and the cutoff used.
+
+- **It does not load the model.** It calls `POST /predict`, so the model and cutoff live in one place.
+- **The API address comes from `API_URL`.** It defaults to `http://localhost:8000`, and Compose sets it to `http://api:8000`.
+- **It waits for the API.** Compose starts the page only after `/health` responds, because the model takes a few seconds to load.
+- **It handles a dead API.** If the API is down, the page shows an error message instead of crashing.
+
+Both containers run as non-root users.
 
 ## API
 
@@ -119,17 +146,20 @@ The gap between the last two is smaller than the variation between folds, so thi
 - Add a `days_since_rain` feature and evaluate it on new data
 - Warn the caller when the input is outside the range seen in training
 - Run the tests automatically with GitHub Actions
+- Add tests for the Streamlit page
 
 ## Project structure
 
 ```
 app/         FastAPI app and request/response schemas
+ui/          Streamlit page with its own Dockerfile and requirements
 src/         data cleaning and model training
 data/raw/    original dataset
 models/      saved model (created by training)
 notebooks/   data exploration
 tests/       tests for cleaning, training and the API
-Dockerfile
+Dockerfile   image for the API
+compose.yaml runs the API and the web page together
 ```
 
 ## Data source
